@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "campfire"
+version = "0.1.0"
+description = "A pixel campfire corner widget driven by system idle time"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+dependencies = [
+    "PySide6",
+    "numpy",
+    "tomli; python_version<'3.11'",
+]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+campfire = "campfire.app:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+campfire = ["assets/sounds/*.mp3", "assets/sprites/*.txt"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
