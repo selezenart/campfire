@@ -38,8 +38,13 @@ on how big the fire is. Mute, volume, corner, size and track are remembered acro
 
 The MIT license covers the code only. The audio files have their own licenses, listed in
 [ASSETS.md](ASSETS.md) and shown in the About dialog. Notably `fire-beach.mp3` is CC BY-NC 4.0
-(non-commercial only) and `picking-guitar.mp3` is CC BY 3.0 (credit required). Raw files can be
-fetched per `scripts/fetch_assets.md`. Optional pre-processing: `scripts/prepare_audio.py` (needs ffmpeg).
+(non-commercial only) and `picking-guitar.mp3` is CC BY 3.0 (credit required).
+
+The two Pixabay guitar tracks (`relaxing-by-the-campfire.mp3`, `epitaph-for-an-outlaw.mp3`) are
+**not in this repo**: the Pixabay license doesn't allow redistributing the files on their own.
+Download them yourself per `scripts/fetch_assets.md` and drop them into
+`src/campfire/assets/sounds/` before installing. Without them campfire still runs; those two
+tracks are skipped and shown as "(not installed)" in the Guitar menu. Optional pre-processing: `scripts/prepare_audio.py` (needs ffmpeg).
 
 ## Configuration
 

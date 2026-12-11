@@ -2,6 +2,11 @@
 
 Put the files in `src/campfire/assets/sounds/`. Licenses: see `ASSETS.md`.
 
+The five freesound files ship in the repo. The two Pixabay tracks do **not** (the Pixabay license
+doesn't allow redistributing the files on their own), so fetch them yourself, then reinstall
+(`pipx install --force .`). They are gitignored, so they won't be committed by accident.
+campfire runs without them and skips those two tracks.
+
 | File | Where |
 | --- | --- |
 | relaxing-by-the-campfire.mp3 | Pixabay (https://pixabay.com/music/), search "Relaxing by the Campfire", harumachimusic |

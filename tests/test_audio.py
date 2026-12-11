@@ -35,10 +35,28 @@ def test_guitar_tracks_exact():
     assert FIRE_SOUNDS["beach"].file == "fire-beach.mp3" and FIRE_SOUNDS["beach"].xfade == 1.5
 
 
+# Fetched by hand (not in git, see scripts/fetch_assets.md); optional at runtime.
+OPTIONAL_SOUNDS = {"relaxing-by-the-campfire.mp3", "epitaph-for-an-outlaw.mp3"}
+
+
 def test_all_sound_files_present():
-    for name in {t.file for t in GUITAR_TRACKS} | {s.file for s in FIRE_SOUNDS.values()} | {audio.SLICE_FILE}:
+    names = {t.file for t in GUITAR_TRACKS} | {s.file for s in FIRE_SOUNDS.values()} | {audio.SLICE_FILE}
+    for name in names - OPTIONAL_SOUNDS:
         assert (SOUNDS / name).is_file(), name
-    assert len(list(SOUNDS.glob("*.mp3"))) == 7
+    assert 5 <= len(list(SOUNDS.glob("*.mp3"))) <= 7
+
+
+def test_missing_tracks_are_skipped(qapp, tmp_path):
+    import shutil
+    for name in {t.file for t in GUITAR_TRACKS} - OPTIONAL_SOUNDS:
+        shutil.copy(SOUNDS / name, tmp_path / name)
+    eng = AudioEngine(tmp_path, tmp_path / "cache")
+    have = eng.installed_tracks()
+    assert have == [i for i, t in enumerate(GUITAR_TRACKS) if t.file not in OPTIONAL_SOUNDS]
+    last = have[-1]
+    assert eng.next_track(last) == have[0]          # wraps past the missing ones
+    assert all(eng.next_track(i) in have for i in range(len(GUITAR_TRACKS)))
+    eng.shutdown()
 
 
 # ---- loopify ---------------------------------------------------------------

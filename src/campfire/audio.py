@@ -16,7 +16,7 @@ import time
 import wave
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Callable, List, Optional
 
 import numpy as np
 from PySide6.QtCore import QObject, QThread, QTimer, QUrl, Signal, Slot
@@ -749,6 +749,27 @@ class AudioEngine(QObject):
 
     # -- public API --------------------------------------------------------
 
+    def installed_tracks(self) -> List[int]:
+        """Indices of guitar tracks whose sound file is present.
+
+        Some tracks (the Pixabay ones) are not in git and must be fetched by
+        hand; a fresh clone runs without them. If no file is present at all
+        (e.g. tests with an empty sounds dir) every index counts as installed.
+        """
+        have = [i for i, t in enumerate(GUITAR_TRACKS)
+                if (self.sounds_dir / t.file).is_file()]
+        return have or list(range(len(GUITAR_TRACKS)))
+
+    def next_track(self, index: int, step: int = 1) -> int:
+        """The next installed track after ``index`` (wrapping)."""
+        have = self.installed_tracks()
+        n = len(GUITAR_TRACKS)
+        for k in range(1, n + 1):
+            j = (index + step * k) % n
+            if j in have:
+                return j
+        return index % n
+
     def start(self, cfg) -> None:
         self._volume = _clamp(cfg.volume)
         self._muted = cfg.muted
@@ -756,6 +777,9 @@ class AudioEngine(QObject):
         self._fire_name = cfg.fire_sound
         n = len(GUITAR_TRACKS)
         self._track = cfg.guitar_track % n
+        if self._track not in self.installed_tracks():
+            self._track = self.installed_tracks()[0]
+            cfg.guitar_track = self._track
         self._restart_fire()
         self._restart_guitar()
         self.track_changed.emit(self._track, GUITAR_TRACKS[self._track].name)

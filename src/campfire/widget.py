@@ -295,8 +295,7 @@ class CampfireWidget(QWidget):
         self._changed()
 
     def change_guitar(self) -> None:
-        n = len(GUITAR_TRACKS)
-        i = (self.cfg.guitar_track + 1) % n
+        i = self.audio.next_track(self.cfg.guitar_track)
         self.cfg.guitar_track = i
         self.audio.play_track(i, True)
         self._dispatch([sim.guitar_message(GUITAR_TRACKS[i].name)])
@@ -339,6 +338,8 @@ class CampfireWidget(QWidget):
 
     def set_track(self, i: int) -> None:
         i %= len(GUITAR_TRACKS)
+        if i not in self.audio.installed_tracks():
+            return
         self.cfg.guitar_track = i
         self.audio.play_track(i, True)
         self._dispatch([sim.guitar_message(GUITAR_TRACKS[i].name)])
@@ -554,8 +555,10 @@ class CampfireWidget(QWidget):
         a.triggered.connect(lambda on: self.set_guitar_on(on))
         gm.addSeparator()
         grp = QActionGroup(gm)
+        installed = self.audio.installed_tracks()
         for i, t in enumerate(GUITAR_TRACKS):
-            a = gm.addAction(t.name)
+            a = gm.addAction(t.name if i in installed else f"{t.name} (not installed)")
+            a.setEnabled(i in installed)
             a.setCheckable(True)
             a.setChecked(self.cfg.guitar_track % len(GUITAR_TRACKS) == i)
             grp.addAction(a)
