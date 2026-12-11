@@ -491,7 +491,7 @@ class PcmLoop(QObject):
         self._wanted = False
         self._eff: Optional[QSoundEffect] = None
         self._len = 0.0
-        self._t0 = 0.0
+        self._t0: Optional[float] = None  # set when playback actually begins
         self._fallback: Optional["StreamLoop"] = None
         self._stopped = False
         self._ramp = _Ramp(self._apply)
@@ -510,14 +510,27 @@ class PcmLoop(QObject):
         eff.setSource(QUrl.fromLocalFile(str(wav)))
         eff.setLoopCount(QSoundEffect.Loop.Infinite.value)
         eff.setVolume(_clamp(self._volume))
+        eff.playingChanged.connect(self._on_playing_changed)
         self._eff, self._len = eff, length
         self._engine.hold_until_loaded(eff)
         if self._wanted:
             self._start_eff()
 
     def _start_eff(self) -> None:
-        self._t0 = time.monotonic()
+        # The clock starts when QSoundEffect reports it is playing, not when
+        # play() is requested: loading takes ~100 ms, and starting the clock
+        # early made onset-driven strums fire ahead of the audio.
+        self._t0 = None
         self._eff.play()
+        if self._eff.isPlaying():
+            self._t0 = time.monotonic()
+
+    def _on_playing_changed(self) -> None:
+        if self._eff is not None and self._eff.isPlaying():
+            if self._t0 is None:
+                self._t0 = time.monotonic()
+        else:
+            self._t0 = None
 
     def _apply(self, v: float) -> None:
         self._volume = v
@@ -554,7 +567,7 @@ class PcmLoop(QObject):
     def position_s(self) -> float:
         if self._fallback is not None:
             return self._fallback.position_s()
-        if self._eff is None or not self._wanted:
+        if self._eff is None or not self._wanted or self._t0 is None:
             return 0.0
         return wrap_position(time.monotonic() - self._t0, self._len)
 

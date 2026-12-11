@@ -441,3 +441,30 @@ def test_play_sound_cache_error_keeps_engine(qapp, tmp_path, monkeypatch):
     eng.play_sound("log")
     assert eng.available
     eng.shutdown()
+
+
+def test_pcm_loop_clock_starts_on_actual_playback():
+    """Strum clock must not run while QSoundEffect is still loading (~100 ms)."""
+    from campfire.audio import PcmLoop
+
+    class FakeEff:
+        def __init__(self):
+            self.playing = False
+        def play(self):
+            pass  # still loading: not playing yet
+        def isPlaying(self):
+            return self.playing
+
+    loop = PcmLoop.__new__(PcmLoop)
+    loop._eff = FakeEff()
+    loop._len = 9.6
+    loop._wanted = True
+    loop._fallback = None
+    loop._t0 = None
+    loop._start_eff()
+    assert loop._t0 is None
+    assert loop.position_s() == 0.0
+    loop._eff.playing = True
+    loop._on_playing_changed()
+    assert loop._t0 is not None
+    assert 0.0 <= loop.position_s() < 0.05
