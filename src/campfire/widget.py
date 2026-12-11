@@ -115,6 +115,9 @@ class CampfireWidget(QWidget):
         self.setWindowFlags(flags)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, bool(self.cfg.click_through))
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        # macOS hides Qt.Tool windows whenever the app is not active, so the
+        # widget vanished as soon as the user clicked any other app.
+        self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow, True)
         if was_visible:
             self.show()
 

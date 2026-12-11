@@ -179,3 +179,11 @@ def test_drag_snap(make):
     w.move(400, 300)
     w.finish_drag()
     assert w.cfg.corner == "free" and (w.cfg.pos_x, w.cfg.pos_y) == (400, 300)
+
+
+def test_tool_window_stays_visible_when_app_inactive(make):
+    """macOS hides inactive Qt.Tool windows unless WA_MacAlwaysShowToolWindow is set."""
+    w = make()
+    assert w.testAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)
+    w.set_click_through(True)
+    assert w.testAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)
