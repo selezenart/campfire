@@ -63,6 +63,32 @@ def widget_size(scale: int, compact: bool) -> QSize:
     return QSize(SCENE_W * scale, (SCENE_H + TEXT_H) * scale)
 
 
+def screen_key(screen) -> str:
+    """Config id of a screen: its name, plus ``@x,y`` when another screen shares the name."""
+    from PySide6.QtGui import QGuiApplication
+    name = screen.name()
+    if sum(1 for s in QGuiApplication.screens() if s.name() == name) > 1:
+        tl = screen.geometry().topLeft()
+        return f"{name}@{tl.x()},{tl.y()}"
+    return name
+
+
+def find_screen(key: str):
+    """Screen for a stored key (see ``screen_key``); falls back to a plain name match."""
+    from PySide6.QtGui import QGuiApplication
+    if not key:
+        return None
+    screens = QGuiApplication.screens()
+    for s in screens:
+        if screen_key(s) == key:
+            return s
+    base = key.rsplit("@", 1)[0] if "@" in key else key
+    for s in screens:
+        if s.name() == key or s.name() == base:
+            return s
+    return None
+
+
 class CampfireWidget(QWidget):
     config_changed = Signal()
     quit_requested = Signal()
@@ -133,11 +159,7 @@ class CampfireWidget(QWidget):
 
     def _screen_geometry(self) -> QRect:
         from PySide6.QtGui import QGuiApplication
-        screen = None
-        for s in QGuiApplication.screens():
-            if self.cfg.screen and s.name() == self.cfg.screen:
-                screen = s
-                break
+        screen = find_screen(self.cfg.screen)
         screen = screen or QGuiApplication.primaryScreen()
         return screen.availableGeometry() if screen else QRect(0, 0, 1920, 1080)
 
@@ -482,7 +504,7 @@ class CampfireWidget(QWidget):
         from PySide6.QtGui import QGuiApplication
         screen = QGuiApplication.screenAt(self.frameGeometry().center()) or self.screen()
         if screen is not None:
-            self.cfg.screen = screen.name()
+            self.cfg.screen = screen_key(screen)
         avail = self._screen_geometry()
         c = nearest_corner(avail, self.frameGeometry(), self.cfg.margin)
         if c:

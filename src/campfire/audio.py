@@ -62,7 +62,7 @@ MASTER = 0.9
 BEAT_S = 0.6          # steady-beat strum interval (100 bpm)
 REFRACTORY_S = 0.15
 HOP_S = 0.05
-DECODE_SR = 44100
+DEFAULT_SR = 44100  # placeholder only; decoding uses the file's native rate
 FIRE_TAU_S = 0.4
 
 # ---- pure helpers ----------------------------------------------------------
@@ -198,10 +198,6 @@ class RmsAccumulator:
         return np.concatenate(self._out) if self._out else np.zeros(0)
 
 
-def _to_mono_float(frames: np.ndarray) -> np.ndarray:
-    return frames.astype(np.float64).mean(axis=1) / 32768.0
-
-
 ONSET_CHUNK = 1 << 16
 
 
@@ -228,7 +224,7 @@ class DecodeResult:
     key: str
     ok: bool
     pcm: Optional[np.ndarray] = None   # (N, 2) int16, only when keep_pcm
-    sr: int = DECODE_SR
+    sr: int = DEFAULT_SR
     rms: Optional[np.ndarray] = None
     error: str = ""
     wav: Optional[str] = None          # loop job: cached WAV path
@@ -244,7 +240,7 @@ class Decoder(QObject):
         super().__init__(parent)
         self.key, self.keep_pcm, self.job = key, keep_pcm, job
         self._chunks: list[np.ndarray] = []
-        self._sr = DECODE_SR
+        self._sr = DEFAULT_SR
         self._acc: Optional[RmsAccumulator] = None
         self._bad_format = False
         self._done = False
@@ -495,7 +491,7 @@ class PcmLoop(QObject):
         self._fallback: Optional["StreamLoop"] = None
         self._stopped = False
         self._ramp = _Ramp(self._apply)
-        engine.prepare_pcm(spec, self._ready)
+        engine.prepare_pcm(spec, self._ready, cancelled=lambda: self._stopped)
 
     def _ready(self, wav: Optional[Path], length: float) -> None:
         if self._stopped:
@@ -685,6 +681,8 @@ class AudioEngine(QObject):
         self.cache = Path(cache)
         self._clock = clock
         self.available = self._probe()
+        if self.available:
+            self.prune_loop_cache()
         # settings
         self._volume = 0.8
         self._muted = False
@@ -964,19 +962,43 @@ class AudioEngine(QObject):
         end = "full" if spec.end is None else f"{spec.end:g}"
         return self.cache / "loops" / f"{Path(spec.file).stem}_{spec.start:g}_{end}_{spec.xfade:g}_v2.wav"
 
+    def prune_loop_cache(self) -> None:
+        """Delete cached loop WAVs from older cache versions (not ``*_v2.wav``)."""
+        try:
+            loops = self.cache / "loops"
+            if loops.is_symlink():  # never follow a redirected cache dir
+                return
+            d = loops.resolve()
+            if not d.is_dir():
+                return
+            for f in d.glob("*.wav"):
+                if f.is_symlink() or not f.is_file() or f.name.endswith("_v2.wav"):
+                    continue
+                if f.resolve().parent != d:
+                    continue
+                try:
+                    f.unlink()
+                except OSError:
+                    pass
+        except OSError:
+            pass
+
     # pcm loops are prepared one at a time: decode, then wait until the
     # QSoundEffect has loaded the WAV (its transient memory peak) before the next.
 
-    def prepare_pcm(self, spec: TrackSpec, cb: Callable[[Optional[Path], float], None]) -> None:
-        self._pcm_q.append((spec, cb))
+    def prepare_pcm(self, spec: TrackSpec, cb: Callable[[Optional[Path], float], None],
+                    cancelled: Optional[Callable[[], bool]] = None) -> None:
+        self._pcm_q.append((spec, cb, cancelled))
         self._pcm_pump()
 
     def _pcm_pump(self) -> None:
+        while self._pcm_q and self._pcm_q[0][2] is not None and self._pcm_q[0][2]():
+            self._pcm_q.pop(0)  # loop was stopped while queued: skip the decode
         if self._pcm_busy or not self._pcm_q:
             return
         self._pcm_busy = True
         self._pcm_hold = None
-        spec, cb = self._pcm_q.pop(0)
+        spec, cb, _ = self._pcm_q.pop(0)
 
         def done(path: Optional[Path], length: float) -> None:
             try:

@@ -187,3 +187,26 @@ def test_tool_window_stays_visible_when_app_inactive(make):
     assert w.testAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)
     w.set_click_through(True)
     assert w.testAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)
+
+
+def test_screen_key_disambiguates_identical_names(qapp, monkeypatch):
+    from PySide6.QtCore import QPoint
+    from PySide6.QtGui import QGuiApplication
+    from campfire import widget as w
+
+    class S:
+        def __init__(self, name, x): self._n, self._x = name, x
+        def name(self): return self._n
+        def geometry(self):
+            class G:
+                def topLeft(_s): return QPoint(self._x, 0)
+            return G()
+    a, b, c = S("Dell", 0), S("Dell", 1920), S("Other", 3840)
+    monkeypatch.setattr(QGuiApplication, "screens", staticmethod(lambda: [a, b, c]))
+    assert w.screen_key(c) == "Other"
+    assert w.screen_key(b) == "Dell@1920,0"
+    assert w.find_screen("Dell@1920,0") is b
+    assert w.find_screen("Dell@0,0") is a
+    assert w.find_screen("Other") is c
+    assert w.find_screen("Dell") is a  # legacy plain name
+    assert w.find_screen("Gone") is None

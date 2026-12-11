@@ -365,12 +365,16 @@ def test_real_picking_loop_pipeline(qapp, tmp_path):
         sp = GUITAR_TRACKS[1 + i]
         loop = loopify(res.pcm, res.sr, sp.start, sp.xfade, sp.end)
         assert len(loop) == round(9.6 * res.sr)
-        on = detect_onsets(audio.rms_envelope(audio._to_mono_float(loop), res.sr))
+        on = detect_onsets(audio.rms_envelope(_to_mono_float(loop), res.sr))
         assert len(on) >= 3
     wav = tmp_path / "x.wav"
     audio.write_wav(wav, loop, res.sr)
     back, sr = audio.read_wav(wav)
     assert sr == res.sr and np.array_equal(back, loop)
+
+
+def _to_mono_float(frames):
+    return frames.astype(np.float64).mean(axis=1) / 32768.0
 
 
 def test_prepare_pcm_threaded_decode_and_cache(qapp, tmp_path, monkeypatch):
@@ -415,7 +419,7 @@ def test_onsets_from_frames_matches_full_path():
     rng = np.random.default_rng(4)
     x = (rng.normal(size=(44100 * 3, 2)) * 300).astype(np.int16)
     x[20000:21000] *= 20
-    ref = audio.detect_onsets(audio.rms_envelope(audio._to_mono_float(x), 44100))
+    ref = audio.detect_onsets(audio.rms_envelope(_to_mono_float(x), 44100))
     got = audio.onsets_from_frames(x, 44100)
     assert np.allclose(ref, got)
 
@@ -468,3 +472,59 @@ def test_pcm_loop_clock_starts_on_actual_playback():
     loop._on_playing_changed()
     assert loop._t0 is not None
     assert 0.0 <= loop.position_s() < 0.05
+
+
+def test_prepare_pcm_skips_cancelled_entries(qapp, tmp_path, monkeypatch):
+    monkeypatch.delenv("CAMPFIRE_NO_AUDIO", raising=False)
+    monkeypatch.setattr(audio.QMediaDevices, "audioOutputs", staticmethod(lambda: ["fake"]))
+    eng = AudioEngine(SOUNDS, tmp_path)
+    prepared, called = [], []
+
+    def fake_prepare(spec, done):
+        prepared.append(spec)
+        eng._held = done  # first job stays busy until released
+
+    monkeypatch.setattr(eng, "_prepare_now", fake_prepare)
+    stale = {"v": False}
+    eng.prepare_pcm(GUITAR_TRACKS[0], lambda p, ln: called.append("first"))
+    eng.prepare_pcm(GUITAR_TRACKS[1], lambda p, ln: called.append("stale"), cancelled=lambda: stale["v"])
+    eng.prepare_pcm(GUITAR_TRACKS[2], lambda p, ln: called.append("wanted"), cancelled=lambda: False)
+    stale["v"] = True
+    eng._held(None, 0.0)
+    assert prepared == [GUITAR_TRACKS[0], GUITAR_TRACKS[2]]
+    assert "stale" not in called
+    eng.shutdown()
+
+
+def test_prune_loop_cache_only_old_wavs(qapp, tmp_path, monkeypatch):
+    monkeypatch.delenv("CAMPFIRE_NO_AUDIO", raising=False)
+    monkeypatch.setattr(audio.QMediaDevices, "audioOutputs", staticmethod(lambda: ["fake"]))
+    cache = tmp_path / "cache"
+    loops = cache / "loops"
+    loops.mkdir(parents=True)
+    (loops / "a_0_full_0.5.wav").write_bytes(b"x")
+    (loops / "a_0_full_0.5_v2.wav").write_bytes(b"x")
+    (loops / "note.txt").write_text("keep")
+    outside = tmp_path / "outside.wav"
+    outside.write_bytes(b"x")
+    (loops / "link.wav").symlink_to(outside)
+    eng = AudioEngine(SOUNDS, cache)
+    assert not (loops / "a_0_full_0.5.wav").exists()
+    assert (loops / "a_0_full_0.5_v2.wav").exists()
+    assert (loops / "note.txt").exists()
+    assert outside.exists()
+    eng.shutdown()
+
+
+def test_prune_skips_symlinked_loops_dir(qapp, tmp_path, monkeypatch):
+    monkeypatch.delenv("CAMPFIRE_NO_AUDIO", raising=False)
+    monkeypatch.setattr(audio.QMediaDevices, "audioOutputs", staticmethod(lambda: ["fake"]))
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    (elsewhere / "precious.wav").write_bytes(b"x")
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    (cache / "loops").symlink_to(elsewhere, target_is_directory=True)
+    eng = AudioEngine(SOUNDS, cache)
+    assert (elsewhere / "precious.wav").exists()
+    eng.shutdown()

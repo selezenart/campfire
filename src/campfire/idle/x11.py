@@ -26,8 +26,6 @@ class XssBackend:
 
     def __init__(self, x11=None, xss=None) -> None:
         try:
-            import ctypes
-            import ctypes.util  # noqa: F401
             if x11 is None or xss is None:
                 x11 = ctypes.CDLL("libX11.so.6")
                 xss = ctypes.CDLL("libXss.so.1")
@@ -63,12 +61,7 @@ class XssBackend:
         try:
             if not self._xss.XScreenSaverQueryInfo(self._dpy, self._root, self._info):
                 return None
-            info = self._info
-            if hasattr(info, "contents"):
-                info = info.contents
-            elif isinstance(info, int):
-                info = XScreenSaverInfo.from_address(info)
-            return info.idle / 1000.0
+            return self._info.contents.idle / 1000.0
         except Exception:
             return None
 

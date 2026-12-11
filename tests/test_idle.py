@@ -113,7 +113,7 @@ def test_xss_math():
 
     class Xss:
         def XScreenSaverQueryExtension(self, d, a, b): return 1
-        def XScreenSaverAllocInfo(self): return info
+        def XScreenSaverAllocInfo(self): return ctypes.pointer(info)
         def XScreenSaverQueryInfo(self, d, r, i): return 1
     assert x11.XssBackend(x11=X11(), xss=Xss()).seconds() == 1.5
 
@@ -181,14 +181,14 @@ def test_real_macos():
 
 def test_xss_caches_between_ticks():
     calls = []
-    class Info:
-        idle = 1500
+    info = x11.XScreenSaverInfo()
+    info.idle = 1500
     class X11:
         def XOpenDisplay(self, n): return 1
         def XDefaultRootWindow(self, d): return 2
     class Xss:
         def XScreenSaverQueryExtension(self, d, a, b): return 1
-        def XScreenSaverAllocInfo(self): return Info()
+        def XScreenSaverAllocInfo(self): return ctypes.pointer(info)
         def XScreenSaverQueryInfo(self, d, r, i): calls.append(1); return 1
     b = x11.XssBackend(x11=X11(), xss=Xss())
     n0 = len(calls)
