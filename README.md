@@ -6,8 +6,6 @@ comes back when you return.
 
 ![preview](docs/preview.gif)
 
-`docs/preview.gif` is produced by `scripts/make_preview.py` plus ffmpeg, or recorded manually.
-
 ## Install
 
 ```

@@ -18,5 +18,13 @@ The code is MIT (see `LICENSE`). The audio files have their own licenses, listed
   includes this file. It is the default fire sound; replace it with a CC0 fire recording
   (for example `fire-night.mp3`) if that matters.
 - **CC BY 3.0 (`picking-guitar.mp3`)**: credit to ajubamusic is required; the About dialog shows it.
-- **Pixabay Content License**: check before publishing whether it allows committing the raw mp3
-  files to a public repository. If not, keep them out of git and use `scripts/fetch_assets.md`.
+- **Pixabay Content License**: the license doesn't allow redistributing the files on their own, so
+  the two Pixabay tracks are not in this repository (gitignored). Fetch them per
+  `scripts/fetch_assets.md`; campfire runs without them.
+
+## Generated sounds (no recording)
+
+The extra fire cracks (`log`, `log_thunk`, `poke`) and the fox sounds (`yip`, `sniff`, `gekker`,
+`bark1`, `bark2`) are not recordings. They are synthesised at runtime by `src/campfire/sfx.py` and
+cached as WAV files on the user's machine. They are part of the code and covered by its MIT
+license; no third-party audio is involved.

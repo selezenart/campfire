@@ -20,7 +20,7 @@ from .render import render
 
 CORNERS = ("top-left", "top-right", "bottom-left", "bottom-right")
 SNAP_DIST = 48
-FPS_MS = 66  # 15 fps
+FPS_MS = 83  # 12 fps (SOW allows 12-18; lowest keeps CPU under 3 %)
 HIDDEN_MS = 250
 TYPE_MS = 26
 BUBBLE_S = 3.0
