@@ -1,0 +1,52 @@
+name: build
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, name: campfire-windows-x64 }
+          - { os: ubuntu-22.04, name: campfire-linux-x64 }
+          - { os: macos-latest, name: campfire-macos-arm64 }
+    runs-on: ${{ matrix.os }}
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libpulse0 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 libxss1 libdbus-1-3
+      - run: pip install . pytest pyinstaller pillow
+      - run: python -m pytest -q
+      - run: pyinstaller --noconfirm packaging/campfire.spec
+      - name: Smoke test and package
+        shell: bash
+        env:
+          CAMPFIRE_NO_AUDIO: "1"
+          CAMPFIRE_SMOKE_MS: "4000"
+          CAMPFIRE_CONFIG_DIR: smoke-config
+        run: |
+          set -e
+          case "$RUNNER_OS" in
+            macOS) dist/Campfire.app/Contents/MacOS/campfire
+                   ditto -c -k --keepParent dist/Campfire.app ${{ matrix.name }}.zip ;;
+            Windows) dist/campfire/campfire.exe
+                     (cd dist && 7z a ../${{ matrix.name }}.zip campfire) ;;
+            Linux) dist/campfire/campfire
+                   tar -C dist -czf ${{ matrix.name }}.tar.gz campfire ;;
+          esac
+          test -f smoke-config/state.toml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ matrix.name }}.*
