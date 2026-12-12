@@ -26,6 +26,7 @@ on how big the fire is. Mute, volume, corner, size and track are remembered acro
 ## Platform notes
 
 - **macOS**: idle time comes from the system HID idle counter (no extra permission needed).
+- **Linux sound**: Qt needs `libva2`, `libva-drm2` and `libpulse0`. Without them campfire runs silently.
 - **Linux X11**: idle time via the XScreenSaver extension (`libXss`) or `xprintidle` if present.
 - **Wayland**: there is no portable system idle API. The fire reacts only to activity over the
   widget itself, so it will burn down even if you are busy elsewhere.

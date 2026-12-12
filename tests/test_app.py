@@ -1,6 +1,7 @@
 import os
 import subprocess
 import sys
+import time
 import uuid
 
 import pytest
@@ -44,10 +45,10 @@ def test_single_instance(qapp):
     got = []
     first.show_requested.connect(lambda: got.append(1))
     assert appmod.ensure_single_instance(name) is None
-    for _ in range(50):
+    deadline = time.monotonic() + 3.0  # Windows pipes deliver asynchronously
+    while not got and time.monotonic() < deadline:
         qapp.processEvents()
-        if got:
-            break
+        time.sleep(0.01)
     assert got and b"show" in first.messages[0]
     first.close()
 

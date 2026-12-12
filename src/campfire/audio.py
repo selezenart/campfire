@@ -25,8 +25,9 @@ try:  # QtMultimedia can be missing on stripped installs
     from PySide6.QtMultimedia import (QAudioDecoder, QAudioFormat, QAudioOutput,
                                       QMediaDevices, QMediaPlayer, QSoundEffect)
     HAVE_MM = True
-except Exception:  # pragma: no cover
+except Exception as _e:  # pragma: no cover
     HAVE_MM = False
+    print(f"campfire: no sound, Qt Multimedia could not load ({_e})")
 
 from . import sfx
 

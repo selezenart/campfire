@@ -41,6 +41,7 @@ class InstanceServer(QLocalServer):
             sock = self.nextPendingConnection()
             sock.setParent(self)
             sock.readyRead.connect(self._read)
+            sock.disconnected.connect(self._read)  # the sender may be gone before readyRead
             sock.disconnected.connect(sock.deleteLater)
             if sock.bytesAvailable():
                 self._drain(sock)
