@@ -56,6 +56,8 @@ class InstanceServer(QLocalServer):
         if data:
             self.messages.append(data)
             if b"show" in data:
+                sock.write(b"ok")
+                sock.flush()
                 self.show_requested.emit()
 
 
@@ -67,6 +69,8 @@ def ensure_single_instance(name: str) -> Optional[InstanceServer]:
         sock.write(b"show")
         sock.flush()
         sock.waitForBytesWritten(200)
+        # Wait for the "ok": on Windows, hanging up first can lose the message.
+        sock.waitForReadyRead(1000)
         sock.disconnectFromServer()
         return None
     QLocalServer.removeServer(name)

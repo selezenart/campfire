@@ -1,6 +1,7 @@
 import os
 import subprocess
 import sys
+import os
 import time
 import uuid
 
@@ -44,11 +45,16 @@ def test_single_instance(qapp):
     assert first is not None and first.isListening()
     got = []
     first.show_requested.connect(lambda: got.append(1))
-    assert appmod.ensure_single_instance(name) is None
-    deadline = time.monotonic() + 3.0  # Windows pipes deliver asynchronously
-    while not got and time.monotonic() < deadline:
+    # a real second process, as when the user launches campfire twice
+    code = ("import sys; from PySide6.QtCore import QCoreApplication; from campfire import app; "
+            "a = QCoreApplication([]); sys.exit(0 if app.ensure_single_instance(sys.argv[1]) is None else 3)")
+    second = subprocess.Popen([sys.executable, "-c", code, name],
+                              env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)})
+    deadline = time.monotonic() + 30.0
+    while (not got or second.poll() is None) and time.monotonic() < deadline:
         qapp.processEvents()
         time.sleep(0.01)
+    assert second.wait(5) == 0
     assert got and b"show" in first.messages[0]
     first.close()
 
